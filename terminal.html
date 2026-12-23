@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CLI Terminal</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: #0d1117;
+      color: #c9d1d9;
+      font-family: "Fira Code", "Cascadia Code", Consolas, monospace;
+      font-size: 15px;
+      line-height: 1.5;
+      padding: 20px;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      cursor: text;
+    }
+    #terminal {
+      flex: 1;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .input-line {
+      display: inline-flex;
+      align-items: center;
+    }
+    #cmd-input {
+      background: transparent;
+      border: none;
+      color: #58a6ff;
+      font-family: inherit;
+      font-size: inherit;
+      outline: none;
+      width: 300px;
+      caret-color: #58a6ff;
+    }
+  </style>
+</head>
+<body onclick="document.getElementById('cmd-input')?.focus()">
+  <div id="terminal"></div>
+
+  <script>
+    const term = document.getElementById('terminal');
+    let inputResolver = null;
+    let charBuffer = [];
+
+    // Print text from printf() into the terminal
+    function appendText(text, isError = false) {
+      const span = document.createElement('span');
+      if (isError) span.style.color = '#f85149';
+      span.textContent = text;
+      term.appendChild(span);
+      term.scrollTop = term.scrollHeight;
+    }
+
+    // Create an inline input box when scanf() waits for user input
+    function requestLineInput() {
+      return new Promise((resolve) => {
+        flushPending();   // draw the prompt before the input box appears
+        const wrapper = document.createElement('span');
+        wrapper.className = 'input-line';
+        const input = document.createElement('input');
+        input.id = 'cmd-input';
+        input.type = 'text';
+        input.autocomplete = 'off';
+        input.spellcheck = false;
+
+        wrapper.appendChild(input);
+        term.appendChild(wrapper);
+        input.focus();
+        term.scrollTop = term.scrollHeight;
+
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            const val = input.value;
+            wrapper.remove();
+            appendText(val + '\n');
+            resolve(val + '\n');
+          }
+        });
+      });
+    }
+
+    // Emscripten Module Configuration
+    // Emscripten Module Configuration
+var stdoutDecoder = new TextDecoder();
+var pending = '';
+var flushQueued = false;
+
+// draws everything collected so far in one go
+function flushPending() {
+  flushQueued = false;
+  if (pending) { appendText(pending); pending = ''; }
+}
+
+var Module = {
+  print: (text) => appendText(text + '\n'),   // fallback only
+  stdout: (code) => {
+    if (code === null) return;
+    pending += stdoutDecoder.decode(new Uint8Array([code & 0xFF]), { stream: true });
+    if (!flushQueued) { flushQueued = true; queueMicrotask(flushPending); }
+  },
+  printErr: (text) => { flushPending(); appendText(text + '\n', true); }
+};
+  </script>
+  {{{ SCRIPT }}}
+</body>
+</html>
